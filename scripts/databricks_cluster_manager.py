@@ -69,14 +69,15 @@ def start_cluster():
                 print(f"[!] Error starting: {res.text}")
             return
 
-    # Create new minimal Single-Node cluster
+    # Create new minimal Single-Node cluster using Personal Compute Policy
     print(f"[*] Creating ephemeral Single-Node cluster: {CLUSTER_NAME}...")
     url = f"{DATABRICKS_HOST}/api/2.0/clusters/create"
     payload = {
         "cluster_name": CLUSTER_NAME,
-        "spark_version": SPARK_VERSION,
-        "node_type_id": DEFAULT_NODE_TYPE,
-        "autotermination_minutes": 10,  # CRUCIAL: Kills cluster after 10 mins idle
+        "policy_id": "0009560E673D7322",  # Personal Compute Policy ID
+        "spark_version": "14.3.x-cpu-ml-scala2.12",  # 14.3 LTS ML Runtime
+        "node_type_id": "Standard_DS3_v2",
+        "autotermination_minutes": 10,  # Auto-kills cluster after 10 mins idle
         "spark_conf": {
             "spark.master": "local[*]",
             "spark.databricks.cluster.profile": "singleNode"
@@ -85,7 +86,8 @@ def start_cluster():
             "ResourceClass": "SingleNode",
             "Project": "Zomato-Lakehouse"
         },
-        "num_workers": 0  # Single node = 0 workers (Driver only)
+        "num_workers": 0,
+        "data_security_mode": "SINGLE_USER"
     }
 
     res = requests.post(url, headers=get_headers(), json=payload)

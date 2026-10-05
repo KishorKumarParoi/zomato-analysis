@@ -72,8 +72,14 @@ def get_kafka_producer(bootstrap_servers=None):
     if not HAS_KAFKA:
         return None
         
-    eh_conn_str = os.getenv("EVENTHUB_CONNECTION_STRING")
+    import re
+    eh_conn_str = os.getenv("EVENTHUB_CONNECTION_STRING") or os.getenv("CONNECTION_STRING")
     eh_namespace = os.getenv("EVENTHUB_NAMESPACE")
+    if eh_conn_str and not eh_namespace:
+        m = re.search(r'sb://([^.]+)\.servicebus\.windows\.net', eh_conn_str)
+        if m:
+            eh_namespace = m.group(1)
+
     bootstrap = bootstrap_servers or os.getenv("KAFKA_BOOTSTRAP_SERVERS")
     
     # Mode 1: Azure Event Hubs (Kafka 1.0+ compatible over SASL_SSL)
@@ -88,8 +94,10 @@ def get_kafka_producer(bootstrap_servers=None):
                 sasl_plain_password=eh_conn_str,
                 value_serializer=lambda v: json.dumps(v).encode("utf-8"),
                 key_serializer=lambda k: str(k).encode("utf-8"),
-                acks="all",
-                request_timeout_ms=10000
+                acks=1,
+                request_timeout_ms=2000,
+                max_block_ms=2000,
+                retries=0
             )
             return producer
         except Exception as e:
@@ -254,7 +262,10 @@ def send_batch_events(
         for i in range(num_events):
             event = generate_order_event(cuisine=cuisine, city=city)
             if producer:
-                producer.send(topic, key=event["order_id"], value=event)
+                try:
+                    producer.send(topic, key=event["order_id"], value=event)
+                except Exception as pe:
+                    pass
             if file_handle:
                 file_handle.write(json.dumps(event) + "\n")
 
